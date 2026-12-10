@@ -1,6 +1,7 @@
 // Ol Drive - panel de administracion (wxWidgets, pensado para NVDA).
 #include "ipc_client.h"
 #include "oauth_loopback.h"
+#include "files_dialog.h"
 #include "../core/cloud.h"
 #include "../core/provider_curl.h"
 #ifdef _WIN32
@@ -8,6 +9,7 @@
 #include <wx/listbox.h>
 #include <wx/choicdlg.h>
 #include <shellapi.h>
+#include <memory>
 #include <thread>
 #include <vector>
 
@@ -218,6 +220,7 @@ public:
         add(L"&Editar", &MainFrame::onEdit);
         add(L"&Quitar", &MainFrame::onRemove);
         add(L"&Probar conexion", &MainFrame::onTest);
+        add(L"&Archivos de la nube", &MainFrame::onFiles);
         add(L"&Guardar y aplicar", &MainFrame::onSave);
         add(L"&Salir", &MainFrame::onQuit);
         s->Add(btns, 0, wxALIGN_CENTER);
@@ -227,23 +230,16 @@ public:
         SetSizerAndFit(s);
         SetSize(720, 480);
 
-        if (!serviceRunning()) {
-            wxMessageBox(L"El servicio Ol Drive no esta corriendo. Instala la app de nuevo o inicia el servicio.",
-                         L"Ol Drive", wxICON_ERROR);
-        }
         reload();
     }
 
 private:
     void reload() {
         drives_.clear();
-        nlohmann::json resp;
         std::string err;
-        if (ipcRequest({{"op", "listfull"}}, resp, err) && resp.value("ok", false)) {
-            for (auto& e : resp["drives"]) drives_.push_back(fromJson(e));
-        } else if (!err.empty()) {
+        if (!loadConfig(drives_, err) && !err.empty())
             status_->SetLabel(wxString::FromUTF8(err));
-        }
+
         list_->Clear();
         for (auto& d : drives_) {
             std::string tipo = d.type;
@@ -290,27 +286,45 @@ private:
     void onTest(wxCommandEvent&) {
         int i = sel();
         if (i < 0) { status_->SetLabel(L"Elige una nube de la lista primero."); return; }
-        nlohmann::json resp;
+        std::unique_ptr<Provider> prov = makeCurlProvider(drives_[i]);
+        if (!prov) prov = makeCloudProvider(drives_[i]);
         std::string err;
-        nlohmann::json req = {{"op", "test"}, {"drive", toJson(drives_[i], true)}};
-        if (ipcRequest(req, resp, err) && resp.value("ok", false)) {
-            drives_[i].accountLabel = resp.value("label", std::string());
+        if (!prov) {
+            status_->SetLabel(L"Esta version no maneja ese tipo de nube.");
+            return;
+        }
+        VirtualDrive vfs(drives_[i], std::move(prov));
+        bool ok;
+        std::string label;
+        {
+            wxBusyCursor busy;
+            ok = vfs.test(err);
+            if (ok) label = vfs.accountLabel();
+        }
+        if (ok) {
+            if (!label.empty()) drives_[i].accountLabel = label;
             status_->SetLabel(L"Conexion correcta: " + wxString::FromUTF8(drives_[i].accountLabel));
             reloadFromMemory();
         } else {
-            status_->SetLabel(wxString::FromUTF8("Fallo la conexion: " +
-                resp.value("error", err)));
+            status_->SetLabel(wxString::FromUTF8("Fallo la conexion: " + err));
         }
     }
+
+    void onFiles(wxCommandEvent&) {
+        int i = sel();
+        if (i < 0) { status_->SetLabel(L"Elige una nube de la lista primero."); return; }
+        FilesDialog dlg(this, drives_[i]);
+        dlg.ShowModal();
+    }
     void onSave(wxCommandEvent&) {
-        auto arr = nlohmann::json::array();
-        for (auto& d : drives_) arr.push_back(toJson(d, true));
-        nlohmann::json resp;
         std::string err;
-        if (ipcRequest({{"op", "save"}, {"drives", arr}}, resp, err) && resp.value("ok", false))
-            status_->SetLabel(L"Guardado. Las unidades se montan solas.");
-        else
-            status_->SetLabel(wxString::FromUTF8("No se pudo guardar: " + resp.value("error", err)));
+        bool ok;
+        {
+            wxBusyCursor busy;
+            ok = saveConfig(drives_, err);
+        }
+        if (ok) status_->SetLabel(L"Guardado.");
+        else status_->SetLabel(wxString::FromUTF8("No se pudo guardar: " + err));
     }
     void onQuit(wxCommandEvent&) { Close(true); }
 
