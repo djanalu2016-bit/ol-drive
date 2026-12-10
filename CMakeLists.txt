@@ -9,6 +9,7 @@ add_library(oldrive-core STATIC
     src/core/http.cpp
     src/core/provider_curl.cpp
     src/core/cloud.cpp
+    src/core/vfs.cpp
 )
 target_include_directories(oldrive-core PUBLIC src)
 
