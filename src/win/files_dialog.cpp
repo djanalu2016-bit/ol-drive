@@ -69,7 +69,7 @@ bool askText(wxWindow* parent, const wxString& title, const wxString& label,
 
 // ---------- ventana de archivos ----------
 FilesDialog::FilesDialog(wxWindow* parent, const DriveConfig& cfg)
-    : wxDialog(parent, wxID_ANY, L"Archivos de la nube - Ol Drive", wxDefaultPosition,
+    : wxDialog(parent, wxID_ANY, L"Archivos de la nube - Ol Producciones Drive", wxDefaultPosition,
                wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxTAB_TRAVERSAL),
       cfg_(cfg) {
     cwd_ = cfg_.remotePath.empty() ? "/" : cfg_.remotePath;
@@ -320,7 +320,7 @@ void FilesDialog::onDelete(wxCommandEvent&) {
     const Entry entry = entries_[i];
     wxString q = L"Borrar " + (entry.isDir ? wxString(L"la carpeta ") : wxString(L"el archivo ")) +
                  wxString::FromUTF8(entry.name) + L"? Esta accion no se puede deshacer.";
-    if (wxMessageBox(q, L"Ol Drive", wxYES_NO | wxICON_QUESTION) != wxYES) return;
+    if (wxMessageBox(q, L"Ol Producciones Drive", wxYES_NO | wxICON_QUESTION) != wxYES) return;
     std::string err;
     bool ok;
     {
