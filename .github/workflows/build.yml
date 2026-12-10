@@ -6,6 +6,8 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -46,3 +48,14 @@ jobs:
         with:
           name: oldrive-windows
           path: Ol-Drive-Windows.zip
+
+      - name: Publicar el ZIP como descarga publica
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag: v0.1.0-panel
+          name: Ol Drive 0.1.0 (panel, sin unidad de disco)
+          body: |
+            Primera version compilada del panel de Ol Drive, sin la unidad de disco.
+            Incluye el panel y el menu de compartir. Falta la parte de Dokan.
+          files: Ol-Drive-Windows.zip
