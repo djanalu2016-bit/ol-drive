@@ -210,10 +210,37 @@ private:
 };
 
 // ---------- ventana principal ----------
+enum { ID_ADD = wxID_HIGHEST + 1, ID_EDIT, ID_DEL, ID_FILES, ID_REFRESH };
+
 class MainFrame : public wxFrame {
 public:
     MainFrame() : wxFrame(nullptr, wxID_ANY, L"Ol Producciones Drive " OLDRIVE_VERSION_STR L" - Administraci\u00f3n") {
         auto* panel = new wxPanel(this);
+
+        // Menu: sirve aunque el recorrido con Tab falle en una ventana.
+        auto* mArchivo = new wxMenu();
+        mArchivo->Append(ID_ADD, L"&A\u00f1adir nube...\tCtrl+N");
+        mArchivo->Append(ID_EDIT, L"&Editar la nube elegida...");
+        mArchivo->Append(ID_DEL, L"&Eliminar la nube elegida");
+        mArchivo->AppendSeparator();
+        mArchivo->Append(wxID_EXIT, L"&Salir");
+        auto* mVer = new wxMenu();
+        mVer->Append(ID_FILES, L"&Archivos de la nube...\tF7");
+        mVer->Append(ID_REFRESH, L"Actuali&zar la lista\tF5");
+        auto* mAyuda = new wxMenu();
+        mAyuda->Append(wxID_ABOUT, L"&Acerca de Ol Producciones Drive");
+        auto* barra = new wxMenuBar();
+        barra->Append(mArchivo, L"&Archivo");
+        barra->Append(mVer, L"&Ver");
+        barra->Append(mAyuda, L"&Ayuda");
+        SetMenuBar(barra);
+        Bind(wxEVT_MENU, &MainFrame::onAdd, this, ID_ADD);
+        Bind(wxEVT_MENU, &MainFrame::onEdit, this, ID_EDIT);
+        Bind(wxEVT_MENU, &MainFrame::onRemove, this, ID_DEL);
+        Bind(wxEVT_MENU, &MainFrame::onFiles, this, ID_FILES);
+        Bind(wxEVT_MENU, &MainFrame::onReload, this, ID_REFRESH);
+        Bind(wxEVT_MENU, [this](wxCommandEvent&) { Close(true); }, wxID_EXIT);
+        Bind(wxEVT_MENU, &MainFrame::onAbout, this, wxID_ABOUT);
         auto* s = new wxBoxSizer(wxVERTICAL);
         auto* caja = new wxStaticBoxSizer(wxVERTICAL, panel, L"Tus nubes");
         list_ = new wxListBox(caja->GetStaticBox(), wxID_ANY);
@@ -323,6 +350,13 @@ private:
             if (addBtn_) addBtn_->SetFocus();
         }
     }
+    void onAbout(wxCommandEvent&) {
+        wxMessageBox(wxString(L"Ol Producciones Drive ") + OLDRIVE_VERSION_STR +
+                     L".\n\nSube y baja archivos de tus nubes, y las conecta como unidades de Windows."
+                     L"\n\nTodo con teclado. Los avisos salen por el lector de pantalla.",
+                     L"Acerca de Ol Producciones Drive", wxOK | wxICON_INFORMATION, this);
+    }
+
     void onListKey(wxKeyEvent& e) {
         if (e.GetKeyCode() == WXK_RETURN || e.GetKeyCode() == WXK_NUMPAD_ENTER) {
             wxCommandEvent evt(wxEVT_BUTTON);
