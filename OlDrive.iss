@@ -1,8 +1,8 @@
-; Ol Drive - instalador de Windows (Inno Setup 6).
+; Ol Producciones Drive - instalador de Windows (Inno Setup 6).
 ; Sin pagina de licencia. Sin voz propia. Accesible con lector de pantalla.
 
-#define AppName "Ol Drive"
-#define AppVersion "0.3.0"
+#define AppName "Ol Producciones Drive"
+#define AppVersion "0.4.0"
 #define AppPublisher "Ol Producciones"
 
 [Setup]
@@ -11,11 +11,11 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
-DefaultDirName={autopf}\Ol Drive
-DefaultGroupName=Ol Drive
+DefaultDirName={autopf}\Ol Producciones Drive
+DefaultGroupName=Ol Producciones Drive
 DisableProgramGroupPage=yes
 OutputDir=Output
-OutputBaseFilename=Instalar-Ol-Drive-{#AppVersion}
+OutputBaseFilename=Instalar-Ol-Producciones-Drive-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
@@ -25,6 +25,7 @@ WizardStyle=modern
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\OlDrivePanel.exe
 AllowNoIcons=yes
+CloseApplications=yes
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
@@ -37,9 +38,9 @@ Source: "build\src\win\Release\OlDrivePanel.exe"; DestDir: "{app}"; Flags: ignor
 Source: "build\src\win\Release\OlDriveShare.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Ol Drive"; Filename: "{app}\OlDrivePanel.exe"
-Name: "{group}\Desinstalar Ol Drive"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Ol Drive"; Filename: "{app}\OlDrivePanel.exe"; Tasks: desktopicon
+Name: "{group}\Ol Producciones Drive"; Filename: "{app}\OlDrivePanel.exe"
+Name: "{group}\Desinstalar Ol Producciones Drive"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Ol Producciones Drive"; Filename: "{app}\OlDrivePanel.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\OlDrivePanel.exe"; Description: "Abrir Ol Drive ahora"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\OlDrivePanel.exe"; Description: "Abrir Ol Producciones Drive ahora"; Flags: nowait postinstall skipifsilent
