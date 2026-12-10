@@ -39,7 +39,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path out | Out-Null
-          Copy-Item build/Release/*.exe out/ -ErrorAction SilentlyContinue
+          Get-ChildItem -Path build -Recurse -Filter *.exe | Where-Object { $_.DirectoryName -like '*Release*' } | ForEach-Object { Copy-Item $_.FullName out/ -Force }
           Get-ChildItem out | Select-Object Name, Length
           Compress-Archive -Path out/* -DestinationPath Ol-Drive-Windows.zip -Force
 
