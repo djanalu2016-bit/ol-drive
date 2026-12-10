@@ -2,7 +2,7 @@
 ; Sin pagina de licencia. Sin voz propia. Accesible con lector de pantalla.
 
 #define AppName "Ol Producciones Drive"
-#define AppVersion "0.4.0"
+#define AppVersion "0.4.1"
 #define AppPublisher "Ol Producciones"
 
 [Setup]
@@ -36,6 +36,7 @@ Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; Gr
 [Files]
 Source: "build\src\win\Release\OlDrivePanel.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\src\win\Release\OlDriveShare.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "cacert.pem"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Ol Producciones Drive"; Filename: "{app}\OlDrivePanel.exe"
