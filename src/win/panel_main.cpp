@@ -1,0 +1,344 @@
+// Ol Drive - panel de administracion (wxWidgets, pensado para NVDA).
+#include "ipc_client.h"
+#include "oauth_loopback.h"
+#include "../core/cloud.h"
+#include "../core/provider_curl.h"
+#ifdef _WIN32
+#include <wx/wx.h>
+#include <wx/listbox.h>
+#include <wx/choicdlg.h>
+#include <shellapi.h>
+#include <thread>
+#include <vector>
+
+namespace oldrive {
+
+static const char* kTypes[] = {"ftp", "ftps", "sftp", "webdav", "gdrive", "dropbox"};
+static const wchar_t* kTypeNames[] = {L"FTP", L"FTPS (FTP seguro)", L"SFTP", L"WebDAV",
+                                      L"Google Drive", L"Dropbox"};
+static bool isCloudType(const std::string& t) { return t == "gdrive" || t == "dropbox"; }
+
+// ---------- dialogo agregar/editar ----------
+class DriveDialog : public wxDialog {
+public:
+    DriveDialog(wxWindow* parent, const DriveConfig& existing, bool isNew,
+                const std::vector<DriveConfig>& others)
+        : wxDialog(parent, wxID_ANY, isNew ? L"Agregar nube - Ol Drive" : L"Editar nube - Ol Drive",
+                   wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxTAB_TRAVERSAL),
+          cfg_(existing) {
+        auto* s = new wxBoxSizer(wxVERTICAL);
+        auto addLabel = [&](const wxString& t) {
+            s->Add(new wxStaticText(this, wxID_ANY, t), 0, wxLEFT | wxRIGHT | wxTOP, 10);
+        };
+
+        addLabel(L"Nombre de la unidad:");
+        name_ = new wxTextCtrl(this, wxID_ANY, wxString::FromUTF8(cfg_.name));
+        s->Add(name_, 0, wxEXPAND | wxLEFT | wxRIGHT, 10);
+
+        addLabel(L"Tipo de nube:");
+        wxArrayString types;
+        for (auto* t : kTypeNames) types.Add(t);
+        type_ = new wxChoice(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, types);
+        int ti = 0;
+        for (int i = 0; i < 6; i++) if (cfg_.type == kTypes[i]) ti = i;
+        type_->SetSelection(ti);
+        s->Add(type_, 0, wxEXPAND | wxLEFT | wxRIGHT, 10);
+
+        addLabel(L"Servidor (o direccion WebDAV completa):");
+        host_ = new wxTextCtrl(this, wxID_ANY, wxString::FromUTF8(cfg_.host));
+        s->Add(host_, 0, wxEXPAND | wxLEFT | wxRIGHT, 10);
+
+        addLabel(L"Puerto (0 = automatico):");
+        port_ = new wxTextCtrl(this, wxID_ANY, std::to_wstring(cfg_.port));
+        s->Add(port_, 0, wxEXPAND | wxLEFT | wxRIGHT, 10);
+
+        addLabel(L"Usuario:");
+        user_ = new wxTextCtrl(this, wxID_ANY, wxString::FromUTF8(cfg_.user));
+        s->Add(user_, 0, wxEXPAND | wxLEFT | wxRIGHT, 10);
+
+        addLabel(L"Clave (dejala vacia para no cambiarla):");
+        pass_ = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxTE_PASSWORD);
+        s->Add(pass_, 0, wxEXPAND | wxLEFT | wxRIGHT, 10);
+
+        addLabel(L"Carpeta remota (por ejemplo / o /radio):");
+        path_ = new wxTextCtrl(this, wxID_ANY, wxString::FromUTF8(cfg_.remotePath));
+        s->Add(path_, 0, wxEXPAND | wxLEFT | wxRIGHT, 10);
+
+        addLabel(L"Letra de la unidad en Windows:");
+        wxArrayString letters;
+        for (wchar_t c = L'D'; c <= L'Z'; c++) {
+            bool used = false;
+            for (auto& o : others)
+                if (!o.letter.empty() && o.id != cfg_.id &&
+                    (wchar_t)towupper((wchar_t)o.letter[0]) == c) used = true;
+            if (!used) letters.Add(wxString(c) + L":");
+        }
+        letter_ = new wxChoice(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, letters);
+        wchar_t want = cfg_.letter.empty() ? L'Z' : (wchar_t)towupper((wchar_t)cfg_.letter[0]);
+        int li = (int)letters.size() - 1;
+        for (size_t i = 0; i < letters.size(); i++)
+            if (letters[i][0] == want) { li = (int)i; break; }
+        if (!letters.empty()) letter_->SetSelection(li < 0 ? 0 : li);
+        s->Add(letter_, 0, wxEXPAND | wxLEFT | wxRIGHT, 10);
+
+        mountOnStart_ = new wxCheckBox(this, wxID_ANY, L"Montar esta unidad al abrir Windows");
+        mountOnStart_->SetValue(cfg_.enabled);
+        s->Add(mountOnStart_, 0, wxLEFT | wxRIGHT | wxTOP, 10);
+
+        // Google Drive / Dropbox: conectar cuenta
+        accountText_ = new wxStaticText(this, wxID_ANY, L"");
+        s->Add(accountText_, 0, wxLEFT | wxRIGHT | wxTOP, 10);
+        connectBtn_ = new wxButton(this, wxID_ANY, L"Conectar cuenta con el navegador");
+        s->Add(connectBtn_, 0, wxLEFT | wxRIGHT | wxTOP, 6);
+        connectBtn_->Bind(wxEVT_BUTTON, &DriveDialog::onConnect, this);
+        type_->Bind(wxEVT_CHOICE, &DriveDialog::onTypeChange, this);
+        updateCloudUi();
+
+        auto* btns = new wxBoxSizer(wxHORIZONTAL);
+        auto* ok = new wxButton(this, wxID_OK, L"Aceptar");
+        auto* cancel = new wxButton(this, wxID_CANCEL, L"Cancelar");
+        btns->Add(ok, 0, wxALL, 10);
+        btns->Add(cancel, 0, wxALL, 10);
+        s->Add(btns, 0, wxALIGN_RIGHT);
+        SetSizerAndFit(s);
+        name_->SetFocus();
+    }
+
+    DriveConfig value() const {
+        DriveConfig d = cfg_;
+        d.name = name_->GetValue().ToUTF8().data();
+        d.type = kTypes[type_->GetSelection() < 0 ? 0 : type_->GetSelection()];
+        d.host = host_->GetValue().ToUTF8().data();
+        d.port = wxAtoi(port_->GetValue());
+        d.user = user_->GetValue().ToUTF8().data();
+        wxString p = pass_->GetValue();
+        if (!p.empty()) d.password = p.ToUTF8().data();
+        d.remotePath = path_->GetValue().ToUTF8().data();
+        if (d.remotePath.empty()) d.remotePath = "/";
+        int li = letter_->GetSelection();
+        if (li >= 0) {
+            wxString l = letter_->GetString(li);
+            d.letter = std::string(1, (char)l[0]);
+        }
+        d.enabled = mountOnStart_->GetValue();
+        d.tls = d.type == "ftps";
+        if (d.id.empty()) d.id = newId();
+        return d;
+    }
+
+private:
+    void updateCloudUi() {
+        bool cloud = isCloudType(kTypes[type_->GetSelection() < 0 ? 0 : type_->GetSelection()]);
+        connectBtn_->Show(cloud);
+        accountText_->Show(cloud);
+        if (cloud) {
+            std::string lbl = cfg_.refreshToken.empty()
+                ? "Cuenta: sin conectar"
+                : "Cuenta: " + (cfg_.accountLabel.empty() ? "conectada" : cfg_.accountLabel);
+            accountText_->SetLabel(wxString::FromUTF8(lbl));
+        }
+        // servidor/usuario/clave no aplican a nubes OAuth
+        host_->Enable(!cloud); port_->Enable(!cloud);
+        user_->Enable(!cloud); pass_->Enable(!cloud);
+        Layout(); Fit();
+    }
+    void onTypeChange(wxCommandEvent&) { updateCloudUi(); }
+
+    void onConnect(wxCommandEvent&) {
+        std::string type = kTypes[type_->GetSelection() < 0 ? 0 : type_->GetSelection()];
+        std::string err;
+        OAuthKeys keys = loadKeys(err);
+        if (!keys.loaded) {
+            wxMessageBox(wxString::FromUTF8(err), L"Ol Drive", wxICON_ERROR);
+            return;
+        }
+        auto* receiver = new LoopbackReceiver();
+        if (!receiver->start(err)) {
+            wxMessageBox(wxString::FromUTF8(err), L"Ol Drive", wxICON_ERROR);
+            delete receiver;
+            return;
+        }
+        std::string redirectUri = receiver->redirectUri();
+        std::string verifier = pkceVerifier();
+        std::string challenge = pkceChallenge(verifier);
+        std::string state = pkceVerifier().substr(0, 16);
+        std::string url = type == "gdrive"
+            ? authUrlGoogle(keys, redirectUri, challenge, state)
+            : authUrlDropbox(keys, redirectUri, challenge, state);
+        ShellExecuteW(nullptr, L"open", wxString::FromUTF8(url).wc_str(), nullptr, nullptr, SW_SHOW);
+        accountText_->SetLabel(L"Esperando a que conectes la cuenta en el navegador...");
+        Layout();
+
+        std::string code;
+        if (!receiver->waitForCode(state, 180, code, err)) {
+            wxMessageBox(wxString::FromUTF8(err), L"Ol Drive", wxICON_ERROR);
+            delete receiver;
+            updateCloudUi();
+            return;
+        }
+        delete receiver;
+        std::string refresh, label;
+        bool ok = type == "gdrive"
+            ? exchangeCodeGoogle(keys, code, redirectUri, verifier, refresh, label, err)
+            : exchangeCodeDropbox(keys, code, redirectUri, verifier, refresh, label, err);
+        if (!ok) {
+            wxMessageBox(wxString::FromUTF8(err), L"Ol Drive", wxICON_ERROR);
+            updateCloudUi();
+            return;
+        }
+        cfg_.refreshToken = refresh;
+        cfg_.accountLabel = label;
+        updateCloudUi();
+    }
+
+    DriveConfig cfg_;
+    wxTextCtrl *name_, *host_, *port_, *user_, *pass_, *path_;
+    wxChoice *type_, *letter_;
+    wxCheckBox* mountOnStart_;
+    wxStaticText* accountText_;
+    wxButton* connectBtn_;
+};
+
+// ---------- ventana principal ----------
+class MainFrame : public wxFrame {
+public:
+    MainFrame() : wxFrame(nullptr, wxID_ANY, L"Ol Drive") {
+        auto* s = new wxBoxSizer(wxVERTICAL);
+        s->Add(new wxStaticText(this, wxID_ANY, L"Tus nubes:"), 0, wxALL, 10);
+        list_ = new wxListBox(this, wxID_ANY);
+        s->Add(list_, 1, wxEXPAND | wxLEFT | wxRIGHT, 10);
+
+        auto* btns = new wxBoxSizer(wxHORIZONTAL);
+        auto add = [&](const wxString& label, void (MainFrame::*fn)(wxCommandEvent&)) {
+            auto* b = new wxButton(this, wxID_ANY, label);
+            b->Bind(wxEVT_BUTTON, fn, this);
+            btns->Add(b, 0, wxALL, 6);
+        };
+        add(L"&Agregar nube", &MainFrame::onAdd);
+        add(L"&Editar", &MainFrame::onEdit);
+        add(L"&Quitar", &MainFrame::onRemove);
+        add(L"&Probar conexion", &MainFrame::onTest);
+        add(L"&Guardar y aplicar", &MainFrame::onSave);
+        add(L"&Salir", &MainFrame::onQuit);
+        s->Add(btns, 0, wxALIGN_CENTER);
+
+        status_ = new wxStaticText(this, wxID_ANY, L"");
+        s->Add(status_, 0, wxALL, 10);
+        SetSizerAndFit(s);
+        SetSize(720, 480);
+
+        if (!serviceRunning()) {
+            wxMessageBox(L"El servicio Ol Drive no esta corriendo. Instala la app de nuevo o inicia el servicio.",
+                         L"Ol Drive", wxICON_ERROR);
+        }
+        reload();
+    }
+
+private:
+    void reload() {
+        drives_.clear();
+        nlohmann::json resp;
+        std::string err;
+        if (ipcRequest({{"op", "listfull"}}, resp, err) && resp.value("ok", false)) {
+            for (auto& e : resp["drives"]) drives_.push_back(fromJson(e));
+        } else if (!err.empty()) {
+            status_->SetLabel(wxString::FromUTF8(err));
+        }
+        list_->Clear();
+        for (auto& d : drives_) {
+            std::string tipo = d.type;
+            std::string row = d.name + " - " + tipo + " - letra " + d.letter +
+                (d.enabled ? "" : " (desactivada)") +
+                (d.accountLabel.empty() ? "" : " - " + d.accountLabel);
+            list_->Append(wxString::FromUTF8(row));
+        }
+        if (!drives_.empty()) list_->SetSelection(0);
+    }
+    int sel() {
+        int i = list_->GetSelection();
+        return (i >= 0 && i < (int)drives_.size()) ? i : -1;
+    }
+
+    void onAdd(wxCommandEvent&) {
+        DriveConfig d;
+        d.letter = "Z";
+        DriveDialog dlg(this, d, true, drives_);
+        if (dlg.ShowModal() == wxID_OK) {
+            drives_.push_back(dlg.value());
+            reloadFromMemory();
+        }
+    }
+    void onEdit(wxCommandEvent&) {
+        int i = sel();
+        if (i < 0) { status_->SetLabel(L"Elige una nube de la lista primero."); return; }
+        DriveDialog dlg(this, drives_[i], false, drives_);
+        if (dlg.ShowModal() == wxID_OK) {
+            drives_[i] = dlg.value();
+            reloadFromMemory();
+        }
+    }
+    void onRemove(wxCommandEvent&) {
+        int i = sel();
+        if (i < 0) { status_->SetLabel(L"Elige una nube de la lista primero."); return; }
+        wxString q = L"Quitar " + wxString::FromUTF8(drives_[i].name) +
+                     L"? La cuenta se olvida, pero los archivos de la nube no se borran.";
+        if (wxMessageBox(q, L"Ol Drive", wxYES_NO | wxICON_QUESTION) == wxYES) {
+            drives_.erase(drives_.begin() + i);
+            reloadFromMemory();
+        }
+    }
+    void onTest(wxCommandEvent&) {
+        int i = sel();
+        if (i < 0) { status_->SetLabel(L"Elige una nube de la lista primero."); return; }
+        nlohmann::json resp;
+        std::string err;
+        nlohmann::json req = {{"op", "test"}, {"drive", toJson(drives_[i], true)}};
+        if (ipcRequest(req, resp, err) && resp.value("ok", false)) {
+            drives_[i].accountLabel = resp.value("label", std::string());
+            status_->SetLabel(L"Conexion correcta: " + wxString::FromUTF8(drives_[i].accountLabel));
+            reloadFromMemory();
+        } else {
+            status_->SetLabel(wxString::FromUTF8("Fallo la conexion: " +
+                resp.value("error", err)));
+        }
+    }
+    void onSave(wxCommandEvent&) {
+        auto arr = nlohmann::json::array();
+        for (auto& d : drives_) arr.push_back(toJson(d, true));
+        nlohmann::json resp;
+        std::string err;
+        if (ipcRequest({{"op", "save"}, {"drives", arr}}, resp, err) && resp.value("ok", false))
+            status_->SetLabel(L"Guardado. Las unidades se montan solas.");
+        else
+            status_->SetLabel(wxString::FromUTF8("No se pudo guardar: " + resp.value("error", err)));
+    }
+    void onQuit(wxCommandEvent&) { Close(true); }
+
+    void reloadFromMemory() {
+        list_->Clear();
+        for (auto& d : drives_) {
+            std::string row = d.name + " - " + d.type + " - letra " + d.letter +
+                (d.enabled ? "" : " (desactivada)") +
+                (d.accountLabel.empty() ? "" : " - " + d.accountLabel);
+            list_->Append(wxString::FromUTF8(row));
+        }
+    }
+
+    std::vector<DriveConfig> drives_;
+    wxListBox* list_;
+    wxStaticText* status_;
+};
+
+class App : public wxApp {
+public:
+    bool OnInit() override {
+        auto* f = new MainFrame();
+        f->Show(true);
+        return true;
+    }
+};
+
+}  // namespace oldrive
+
+wxIMPLEMENT_APP(oldrive::App);
+#endif  // _WIN32
