@@ -10,9 +10,9 @@ namespace oldrive {
 static const char* kOkPage =
     "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n"
     "<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\">"
-    "<title>Ol Drive</title></head><body>"
+    "<title>Ol Producciones Drive</title></head><body>"
     "<h1>Cuenta conectada</h1>"
-    "<p>Ya puedes cerrar esta ventana y volver a Ol Drive.</p>"
+    "<p>Ya puedes cerrar esta ventana y volver a Ol Producciones Drive.</p>"
     "</body></html>";
 
 LoopbackReceiver::~LoopbackReceiver() {
