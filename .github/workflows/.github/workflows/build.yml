@@ -1,0 +1,39 @@
+# Ol Drive - compilacion en Windows (GitHub Actions)
+name: build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: vcpkg (curl con ssl/ssh + wxwidgets + json, estatico)
+        run: |
+          git clone --depth 1 https://github.com/microsoft/vcpkg C:\vcpkg
+          C:\vcpkg\bootstrap-vcpkg.bat
+          C:\vcpkg\vcpkg install curl[ssl,ssh,sspi]:x64-windows-static wxwidgets:x64-windows-static nlohmann-json:x64-windows-static
+        shell: cmd
+
+      - name: Compilar (panel y compartir, sin Dokan)
+        shell: cmd
+        run: |
+          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          cmake --build build --config Release
+
+      - name: Empaquetar
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item build/Release/*.exe out/ -ErrorAction SilentlyContinue
+          Compress-Archive -Path out/* -DestinationPath Ol-Drive-Windows.zip -Force
+          Get-ChildItem out | Select-Object Name, Length
+
+      - name: Publicar artefactos
+        uses: actions/upload-artifact@v4
+        with:
+          name: oldrive-windows
+          path: Ol-Drive-Windows.zip
