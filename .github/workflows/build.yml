@@ -53,25 +53,45 @@ jobs:
           Get-ChildItem out | Select-Object Name, Length
           Compress-Archive -Path out/* -DestinationPath Ol-Drive-Windows.zip -Force
 
+      - name: Actualizacion automatica (version-windows.json)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem Output -Filter 'Instalar-Ol-Producciones-Drive-*.exe' | Select-Object -First 1
+          if ($null -eq $exe) { throw 'no hay instalador' }
+          $sha = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          $tag = 'v0.4.0-panel'
+          $obj = [ordered]@{
+            versionName   = '0.4.0'
+            installer_url = "https://github.com/djanalu2016-bit/ol-drive/releases/download/$tag/$($exe.Name)"
+            sha256        = $sha
+            notas         = 'Panel con archivos de la nube y actualizacion automatica.'
+          }
+          $obj | ConvertTo-Json | Set-Content -Path version-windows.json -Encoding UTF8
+          git config user.name 'ol-producciones'
+          git config user.email 'ol-producciones@users.noreply.github.com'
+          git add version-windows.json
+          git commit -m "version-windows.json: 0.4.0"
+          git push
+
       - name: Publicar artefactos
         uses: actions/upload-artifact@v4
         with:
           name: oldrive-windows
           path: |
             Ol-Drive-Windows.zip
-            Output/Instalar-Ol-Drive-*.exe
+            Output/Instalar-Ol-Producciones-Drive-*.exe
 
       - name: Publicar el ZIP como descarga publica
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.3.0-panel
-          name: Ol Drive 0.3.0 (panel con archivos, sin unidad de disco)
+          tag_name: v0.4.0-panel
+          name: Ol Producciones Drive 0.4.0
           body: |
-            Instalador de Ol Drive: panel con explorador de archivos, sin la unidad de disco.
+            Instalador de Ol Producciones Drive: panel con explorador de archivos, sin la unidad de disco.
             Permite ver carpetas y archivos de la nube, subir un archivo del disco,
             bajarlo, crear carpeta, renombrar y borrar. Sin voz propia: todo se lee
             con el lector de pantalla. Falta la parte de Dokan (unidad montada).
           files: |
             Ol-Drive-Windows.zip
-            Output/Instalar-Ol-Drive-*.exe
+            Output/Instalar-Ol-Producciones-Drive-*.exe
