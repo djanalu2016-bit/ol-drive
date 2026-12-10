@@ -44,12 +44,15 @@ static bool parseVer(const std::string& s, int v[3]) {
     return sscanf_s(s.c_str(), "%d.%d.%d", &v[0], &v[1], &v[2]) >= 2;
 }
 
-bool BuscarActualizacion(UpdateInfo& info) {
+Resultado BuscarActualizacion(UpdateInfo& info, std::string* detalle) {
     Http http;
     http.setTimeout(30);
     std::string url = std::string(kUrlVersion) + "?t=" + std::to_string(GetTickCount64());
     HttpResponse r = http.get(url);
-    if (r.code != 200 || r.body.empty()) return false;
+    if (r.code != 200 || r.body.empty()) {
+        if (detalle) *detalle = r.error.empty() ? ("codigo " + std::to_string(r.code)) : r.error;
+        return Resultado::Error;
+    }
     try {
         auto j = nlohmann::json::parse(r.body);
         info.name = j.value("versionName", std::string());
@@ -57,17 +60,21 @@ bool BuscarActualizacion(UpdateInfo& info) {
         info.sha = j.value("sha256", std::string());
         info.notes = j.value("notas", std::string());
     } catch (...) {
-        return false;
+        if (detalle) *detalle = "respuesta ilegible";
+        return Resultado::Error;
     }
-    if (info.name.empty() || info.url.empty() || info.sha.size() != 64) return false;
+    if (info.name.empty() || info.url.empty() || info.sha.size() != 64) {
+        if (detalle) *detalle = "el archivo de version esta incompleto";
+        return Resultado::Error;
+    }
     int nuevo[3] = {0, 0, 0};
     int actual[3] = {OLDRIVE_VERSION_MAJOR, OLDRIVE_VERSION_MINOR, OLDRIVE_VERSION_PATCH};
-    if (!parseVer(info.name, nuevo)) return false;
+    if (!parseVer(info.name, nuevo)) return Resultado::Error;
     for (int i = 0; i < 3; ++i) {
-        if (nuevo[i] > actual[i]) return true;
-        if (nuevo[i] < actual[i]) return false;
+        if (nuevo[i] > actual[i]) return Resultado::HayNueva;
+        if (nuevo[i] < actual[i]) return Resultado::SinNovedad;
     }
-    return false;  // misma version
+    return Resultado::SinNovedad;
 }
 
 std::wstring DescargarVerificado(const UpdateInfo& info) {
