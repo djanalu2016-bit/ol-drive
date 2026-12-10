@@ -204,7 +204,7 @@ private:
 // ---------- ventana principal ----------
 class MainFrame : public wxFrame {
 public:
-    MainFrame() : wxFrame(nullptr, wxID_ANY, L"Ol Drive") {
+    MainFrame() : wxFrame(nullptr, wxID_ANY, L"Ol Drive - Administraci\u00f3n") {
         auto* s = new wxBoxSizer(wxVERTICAL);
         s->Add(new wxStaticText(this, wxID_ANY, L"Tus nubes:"), 0, wxALL, 10);
         list_ = new wxListBox(this, wxID_ANY);
@@ -216,10 +216,11 @@ public:
             b->Bind(wxEVT_BUTTON, fn, this);
             btns->Add(b, 0, wxALL, 6);
         };
-        add(L"&Agregar nube", &MainFrame::onAdd);
+        add(L"&A\u00f1adir", &MainFrame::onAdd);
         add(L"&Editar", &MainFrame::onEdit);
-        add(L"&Quitar", &MainFrame::onRemove);
-        add(L"&Probar conexion", &MainFrame::onTest);
+        add(L"&Eliminar unidad", &MainFrame::onRemove);
+        add(L"&Probar conexi\u00f3n", &MainFrame::onTest);
+        add(L"Actuali&zar lista", &MainFrame::onReload);
         add(L"&Archivos de la nube", &MainFrame::onFiles);
         add(L"&Guardar y aplicar", &MainFrame::onSave);
         add(L"&Salir", &MainFrame::onQuit);
@@ -303,11 +304,16 @@ private:
         }
         if (ok) {
             if (!label.empty()) drives_[i].accountLabel = label;
-            status_->SetLabel(L"Conexion correcta: " + wxString::FromUTF8(drives_[i].accountLabel));
+            status_->SetLabel(L"Unidad conectada: " + wxString::FromUTF8(drives_[i].accountLabel));
             reloadFromMemory();
         } else {
             status_->SetLabel(wxString::FromUTF8("Fallo la conexion: " + err));
         }
+    }
+
+    void onReload(wxCommandEvent&) {
+        reload();
+        status_->SetLabel(L"Lista actualizada.");
     }
 
     void onFiles(wxCommandEvent&) {
@@ -323,7 +329,7 @@ private:
             wxBusyCursor busy;
             ok = saveConfig(drives_, err);
         }
-        if (ok) status_->SetLabel(L"Guardado.");
+        if (ok) status_->SetLabel(L"Cambios guardados.");
         else status_->SetLabel(wxString::FromUTF8("No se pudo guardar: " + err));
     }
     void onQuit(wxCommandEvent&) { Close(true); }
