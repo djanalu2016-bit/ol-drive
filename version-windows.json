@@ -1,6 +1,6 @@
 {
-  "versionName": "0.4.0",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-drive/releases/download/v0.4.0-panel/Instalar-Ol-Producciones-Drive-0.4.0.exe",
-  "sha256": "923cbaebf5ab9a036440053d7fc76d1cb0b80e2a628cd2e3fb778ab7a212ab81",
+  "versionName": "0.4.1",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-drive/releases/download/v0.4.1-panel/Instalar-Ol-Producciones-Drive-0.4.1.exe",
+  "sha256": "be5a9fab51de2176ef2355a23ee89834baa21b7081c3ee163adc7f9e684038e3",
   "notas": "Panel con archivos de la nube y actualizacion automatica."
 }
