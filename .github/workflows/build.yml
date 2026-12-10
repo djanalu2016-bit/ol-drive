@@ -53,7 +53,7 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag: v0.1.0-panel
+          tag_name: v0.1.0-panel
           name: Ol Drive 0.1.0 (panel, sin unidad de disco)
           body: |
             Primera version compilada del panel de Ol Drive, sin la unidad de disco.
