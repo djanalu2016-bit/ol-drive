@@ -1,0 +1,45 @@
+; Ol Drive - instalador de Windows (Inno Setup 6).
+; Sin pagina de licencia. Sin voz propia. Accesible con lector de pantalla.
+
+#define AppName "Ol Drive"
+#define AppVersion "0.2.0"
+#define AppPublisher "Ol Producciones"
+
+[Setup]
+AppId={{5E1B7C24-9A3D-4F6B-8C21-7D0E4B9A6F13}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppVerName={#AppName} {#AppVersion}
+AppPublisher={#AppPublisher}
+DefaultDirName={autopf}\Ol Drive
+DefaultGroupName=Ol Drive
+DisableProgramGroupPage=yes
+OutputDir=Output
+OutputBaseFilename=Instalar-Ol-Drive-{#AppVersion}
+Compression=lzma2
+SolidCompression=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+PrivilegesRequired=admin
+WizardStyle=modern
+UninstallDisplayName={#AppName}
+UninstallDisplayIcon={app}\OlDrivePanel.exe
+AllowNoIcons=yes
+
+[Languages]
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"; Flags: unchecked
+
+[Files]
+Source: "build\src\win\Release\OlDrivePanel.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "build\src\win\Release\OlDriveShare.exe"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\Ol Drive"; Filename: "{app}\OlDrivePanel.exe"
+Name: "{group}\Desinstalar Ol Drive"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Ol Drive"; Filename: "{app}\OlDrivePanel.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\OlDrivePanel.exe"; Description: "Abrir Ol Drive ahora"; Flags: nowait postinstall skipifsilent
