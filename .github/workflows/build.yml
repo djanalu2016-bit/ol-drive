@@ -35,6 +35,12 @@ jobs:
           cmake --build build --config Release
           if errorlevel 1 exit /b 1
 
+      - name: Certificados para HTTPS
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://curl.se/ca/cacert.pem" -OutFile "cacert.pem"
+          Get-Item cacert.pem | Select-Object Name, Length
+
       - name: Instalador (Inno Setup)
         shell: pwsh
         run: |
@@ -59,9 +65,9 @@ jobs:
           $exe = Get-ChildItem Output -Filter 'Instalar-Ol-Producciones-Drive-*.exe' | Select-Object -First 1
           if ($null -eq $exe) { throw 'no hay instalador' }
           $sha = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
-          $tag = 'v0.4.0-panel'
+          $tag = 'v0.4.1-panel'
           $obj = [ordered]@{
-            versionName   = '0.4.0'
+            versionName   = '0.4.1'
             installer_url = "https://github.com/djanalu2016-bit/ol-drive/releases/download/$tag/$($exe.Name)"
             sha256        = $sha
             notas         = 'Panel con archivos de la nube y actualizacion automatica.'
@@ -70,7 +76,7 @@ jobs:
           git config user.name 'ol-producciones'
           git config user.email 'ol-producciones@users.noreply.github.com'
           git add version-windows.json
-          git commit -m "version-windows.json: 0.4.0"
+          git commit -m "version-windows.json: 0.4.1"
           git push
 
       - name: Publicar artefactos
@@ -85,8 +91,8 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.4.0-panel
-          name: Ol Producciones Drive 0.4.0
+          tag_name: v0.4.1-panel
+          name: Ol Producciones Drive 0.4.1
           body: |
             Instalador de Ol Producciones Drive: panel con explorador de archivos, sin la unidad de disco.
             Permite ver carpetas y archivos de la nube, subir un archivo del disco,
