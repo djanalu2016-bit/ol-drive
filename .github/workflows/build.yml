@@ -35,6 +35,16 @@ jobs:
           cmake --build build --config Release
           if errorlevel 1 exit /b 1
 
+      - name: Instalador (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress; Start-Sleep -Seconds 5 }
+          if (!(Test-Path $iscc)) { $iscc = (Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" -Recurse | Select-Object -First 1).FullName }
+          & $iscc "OlDrive.iss"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem Output | Select-Object Name, Length
+
       - name: Empaquetar
         shell: pwsh
         run: |
@@ -47,15 +57,21 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: oldrive-windows
-          path: Ol-Drive-Windows.zip
+          path: |
+            Ol-Drive-Windows.zip
+            Output/Instalar-Ol-Drive-*.exe
 
       - name: Publicar el ZIP como descarga publica
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0-panel
-          name: Ol Drive 0.1.0 (panel, sin unidad de disco)
+          tag_name: v0.2.0-panel
+          name: Ol Drive 0.2.0 (panel con archivos, sin unidad de disco)
           body: |
-            Primera version compilada del panel de Ol Drive, sin la unidad de disco.
-            Incluye el panel y el menu de compartir. Falta la parte de Dokan.
-          files: Ol-Drive-Windows.zip
+            Instalador de Ol Drive: panel con explorador de archivos, sin la unidad de disco.
+            Permite ver carpetas y archivos de la nube, subir un archivo del disco,
+            bajarlo, crear carpeta, renombrar y borrar. Sin voz propia: todo se lee
+            con el lector de pantalla. Falta la parte de Dokan (unidad montada).
+          files: |
+            Ol-Drive-Windows.zip
+            Output/Instalar-Ol-Drive-*.exe
