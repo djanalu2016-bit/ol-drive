@@ -274,6 +274,26 @@ public:
         SetSizerAndFit(top);
         SetSize(760, 520);
 
+        // Si no hay nubes guardadas, se traen las de la app anterior (Ol Producciones Nube).
+        {
+            std::vector<DriveConfig> tmp;
+            std::string err;
+            if (!loadConfig(tmp, err) || tmp.empty()) {
+                auto imp = importarDeNube(tmp);
+                if (imp.importadas > 0) {
+                    std::string e2;
+                    saveConfig(tmp, e2);
+                    importMsg_ = L"Se trajeron " + std::to_wstring(imp.importadas) +
+                                 L" nubes de Ol Producciones Nube.";
+                    if (imp.omitidas > 0)
+                        importMsg_ += L" Otras " + std::to_wstring(imp.omitidas) +
+                                      L" no se pudieron traer y hay que agregarlas a mano.";
+                } else {
+                    importMsg_ = L"No hab\u00eda nubes guardadas en la app anterior.";
+                }
+            }
+        }
+
         reload();
 
         // Actualizacion automatica: se revisa sola al abrir, sin preguntar nada.
@@ -345,6 +365,7 @@ private:
         if (!drives_.empty()) {
             list_->SetSelection(0);
             list_->SetFocus();
+            if (!importMsg_.empty()) status_->SetLabel(importMsg_);
         } else {
             status_->SetLabel(L"Ol Producciones Drive " OLDRIVE_VERSION_STR L". Todav\u00eda no hay nubes guardadas. Pulsa el bot\u00f3n A\u00f1adir.");
             if (addBtn_) addBtn_->SetFocus();
@@ -458,6 +479,7 @@ private:
         }
     }
 
+    std::wstring importMsg_;
     std::vector<DriveConfig> drives_;
     wxListBox* list_;
     wxStaticText* status_;
