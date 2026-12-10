@@ -32,6 +32,15 @@ std::string configDir();    // C:\ProgramData\OlDrive (Windows) o ./testdata (pr
 std::string configFile();   // configDir() + "\\drives.json"
 
 std::string newId();
+
+// Trae las cuentas que quedaron en Ol Producciones Nube (%APPDATA%\Ol Producciones Nube\cuentas.dat).
+struct ImportResult {
+    int total = 0;
+    int importadas = 0;
+    int omitidas = 0;
+    std::string detalle;
+};
+ImportResult importarDeNube(std::vector<DriveConfig>& drives);
 bool loadConfig(std::vector<DriveConfig>& out, std::string& error);
 bool saveConfig(const std::vector<DriveConfig>& drives, std::string& error);
 
