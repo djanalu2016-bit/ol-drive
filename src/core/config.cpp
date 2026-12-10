@@ -7,7 +7,9 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <dpapi.h>
+#include <sddl.h>
 #pragma comment(lib, "crypt32.lib")
+#pragma comment(lib, "advapi32.lib")
 #else
 #include <unistd.h>
 #include <sys/stat.h>
