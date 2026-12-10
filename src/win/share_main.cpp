@@ -43,7 +43,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR cmd, int) {
     nlohmann::json resp;
     std::string err;
     if (!ipcRequest({{"op", "list"}}, resp, err)) {
-        MessageBoxW(nullptr, L"El servicio Ol Drive no esta corriendo.", L"Ol Drive", MB_ICONERROR);
+        MessageBoxW(nullptr, L"El servicio Ol Producciones Drive no esta corriendo.", L"Ol Producciones Drive", MB_ICONERROR);
         return 1;
     }
     std::string driveId, driveName;
@@ -55,7 +55,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR cmd, int) {
             break;
         }
     }
-    if (driveId.empty()) return 0;  // no es una unidad Ol Drive
+    if (driveId.empty()) return 0;  // no es una unidad Ol Producciones Drive
 
     // ruta relativa dentro de la nube
     std::wstring rel = path.substr(2);  // "\carpeta\archivo"
@@ -65,13 +65,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR cmd, int) {
     nlohmann::json req = {{"op", "sharelink"}, {"id", driveId}, {"path", narrow(rel)}};
     if (!ipcRequest(req, resp, err) || !resp.value("ok", false)) {
         std::string e = resp.value("error", err);
-        MessageBoxW(nullptr, std::wstring(e.begin(), e.end()).c_str(), L"Ol Drive", MB_ICONERROR);
+        MessageBoxW(nullptr, std::wstring(e.begin(), e.end()).c_str(), L"Ol Producciones Drive", MB_ICONERROR);
         return 1;
     }
     std::string url = resp.value("url", std::string());
     copyToClipboard(std::wstring(url.begin(), url.end()));
     std::wstring msg = L"Enlace copiado al portapapeles:\n" + std::wstring(url.begin(), url.end());
-    MessageBoxW(nullptr, msg.c_str(), L"Ol Drive", MB_ICONINFORMATION);
+    MessageBoxW(nullptr, msg.c_str(), L"Ol Producciones Drive", MB_ICONINFORMATION);
     return 0;
 }
 #endif  // _WIN32
