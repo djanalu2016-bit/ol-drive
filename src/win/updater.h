@@ -11,8 +11,10 @@ struct UpdateInfo {
     std::string notes;
 };
 
-// Consulta version-windows.json. Devuelve true solo si hay una version mas nueva que esta.
-bool BuscarActualizacion(UpdateInfo& info);
+enum class Resultado { SinNovedad, HayNueva, Error };
+
+// Consulta version-windows.json. Distingue "no hay nada nuevo" de "no se pudo revisar".
+Resultado BuscarActualizacion(UpdateInfo& info, std::string* detalle = nullptr);
 
 // Descarga el instalador y comprueba el sha256. Devuelve la ruta en TEMP, o vacio si algo falla.
 std::wstring DescargarVerificado(const UpdateInfo& info);
