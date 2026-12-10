@@ -65,8 +65,8 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.0-panel
-          name: Ol Drive 0.2.0 (panel con archivos, sin unidad de disco)
+          tag_name: v0.3.0-panel
+          name: Ol Drive 0.3.0 (panel con archivos, sin unidad de disco)
           body: |
             Instalador de Ol Drive: panel con explorador de archivos, sin la unidad de disco.
             Permite ver carpetas y archivos de la nube, subir un archivo del disco,
