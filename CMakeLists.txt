@@ -16,7 +16,7 @@ find_package(CURL REQUIRED)
 find_package(OpenSSL REQUIRED)
 target_link_libraries(oldrive-core PUBLIC CURL::libcurl OpenSSL::SSL OpenSSL::Crypto)
 if(WIN32)
-    target_link_libraries(oldrive-core PUBLIC crypt32)
+    target_link_libraries(oldrive-core PUBLIC crypt32 advapi32)
 endif()
 
 add_executable(oldrive_selftest tests/selftest.cpp)
