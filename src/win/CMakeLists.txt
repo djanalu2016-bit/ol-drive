@@ -37,8 +37,8 @@ if(wxWidgets_FOUND)
     include(${wxWidgets_USE_FILE})
     add_executable(OlDrivePanel WIN32
         ${CORE_SOURCES}
-        ${CMAKE_CURRENT_SOURCE_DIR}/panel_main.cpp ${CMAKE_CURRENT_SOURCE_DIR}/files_dialog.cpp ${CMAKE_CURRENT_SOURCE_DIR}/ipc_client.cpp ${CMAKE_CURRENT_SOURCE_DIR}/oauth_loopback.cpp)
-    target_link_libraries(OlDrivePanel PRIVATE ${wxWidgets_LIBRARIES} CURL::libcurl OpenSSL::SSL OpenSSL::Crypto nlohmann_json::nlohmann_json)
+        ${CMAKE_CURRENT_SOURCE_DIR}/panel_main.cpp ${CMAKE_CURRENT_SOURCE_DIR}/files_dialog.cpp ${CMAKE_CURRENT_SOURCE_DIR}/ipc_client.cpp ${CMAKE_CURRENT_SOURCE_DIR}/oauth_loopback.cpp ${CMAKE_CURRENT_SOURCE_DIR}/updater.cpp)
+    target_link_libraries(OlDrivePanel PRIVATE ${wxWidgets_LIBRARIES} CURL::libcurl OpenSSL::SSL OpenSSL::Crypto nlohmann_json::nlohmann_json advapi32)
 endif()
 
 # Compartir (menu contextual del Explorador)
