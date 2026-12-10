@@ -18,7 +18,7 @@ include_directories(${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
 add_compile_definitions(_UNICODE UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 
 set(CORE_SOURCES
-    ${CMAKE_SOURCE_DIR}/src/core/http.cpp ${CMAKE_SOURCE_DIR}/src/core/config.cpp
+    ${CMAKE_SOURCE_DIR}/src/core/http.cpp ${CMAKE_SOURCE_DIR}/src/core/config.cpp ${CMAKE_SOURCE_DIR}/src/core/import_nube.cpp
     ${CMAKE_SOURCE_DIR}/src/core/provider_curl.cpp ${CMAKE_SOURCE_DIR}/src/core/cloud.cpp
     ${CMAKE_SOURCE_DIR}/src/core/vfs.cpp)
 
