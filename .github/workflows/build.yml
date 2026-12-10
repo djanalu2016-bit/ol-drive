@@ -9,6 +9,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Cache vcpkg (bibliotecas ya compiladas)
+        uses: actions/cache@v4
+        with:
+          path: |
+            C:\vcpkg\installed
+            C:\vcpkg\packages
+          key: vcpkg-win-x64-static-curl-ssl-ssh-sspi-wxwidgets-json-v1
+
       - name: vcpkg (curl con ssl/ssh + wxwidgets + json, estatico)
         shell: cmd
         run: |
