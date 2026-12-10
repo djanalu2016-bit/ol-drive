@@ -2,6 +2,8 @@
 #include "ipc_client.h"
 #include "oauth_loopback.h"
 #include "files_dialog.h"
+#include "updater.h"
+#include "version.h"
 #include "../core/cloud.h"
 #include "../core/provider_curl.h"
 #ifdef _WIN32
@@ -9,11 +11,17 @@
 #include <wx/listbox.h>
 #include <wx/choicdlg.h>
 #include <shellapi.h>
+#include <atomic>
 #include <memory>
+#include <mutex>
 #include <thread>
 #include <vector>
 
 namespace oldrive {
+
+static std::wstring toW(const std::string& s) {
+    return std::wstring(s.begin(), s.end());
+}
 
 static const char* kTypes[] = {"ftp", "ftps", "sftp", "webdav", "gdrive", "dropbox"};
 static const wchar_t* kTypeNames[] = {L"FTP", L"FTPS (FTP seguro)", L"SFTP", L"WebDAV",
@@ -25,7 +33,7 @@ class DriveDialog : public wxDialog {
 public:
     DriveDialog(wxWindow* parent, const DriveConfig& existing, bool isNew,
                 const std::vector<DriveConfig>& others)
-        : wxDialog(parent, wxID_ANY, isNew ? L"Agregar nube - Ol Drive" : L"Editar nube - Ol Drive",
+        : wxDialog(parent, wxID_ANY, isNew ? L"Agregar nube - Ol Producciones Drive" : L"Editar nube - Ol Producciones Drive",
                    wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxTAB_TRAVERSAL),
           cfg_(existing) {
         auto* s = new wxBoxSizer(wxVERTICAL);
@@ -151,12 +159,12 @@ private:
         std::string err;
         OAuthKeys keys = loadKeys(err);
         if (!keys.loaded) {
-            wxMessageBox(wxString::FromUTF8(err), L"Ol Drive", wxICON_ERROR);
+            wxMessageBox(wxString::FromUTF8(err), L"Ol Producciones Drive", wxICON_ERROR);
             return;
         }
         auto* receiver = new LoopbackReceiver();
         if (!receiver->start(err)) {
-            wxMessageBox(wxString::FromUTF8(err), L"Ol Drive", wxICON_ERROR);
+            wxMessageBox(wxString::FromUTF8(err), L"Ol Producciones Drive", wxICON_ERROR);
             delete receiver;
             return;
         }
@@ -173,7 +181,7 @@ private:
 
         std::string code;
         if (!receiver->waitForCode(state, 180, code, err)) {
-            wxMessageBox(wxString::FromUTF8(err), L"Ol Drive", wxICON_ERROR);
+            wxMessageBox(wxString::FromUTF8(err), L"Ol Producciones Drive", wxICON_ERROR);
             delete receiver;
             updateCloudUi();
             return;
@@ -184,7 +192,7 @@ private:
             ? exchangeCodeGoogle(keys, code, redirectUri, verifier, refresh, label, err)
             : exchangeCodeDropbox(keys, code, redirectUri, verifier, refresh, label, err);
         if (!ok) {
-            wxMessageBox(wxString::FromUTF8(err), L"Ol Drive", wxICON_ERROR);
+            wxMessageBox(wxString::FromUTF8(err), L"Ol Producciones Drive", wxICON_ERROR);
             updateCloudUi();
             return;
         }
@@ -204,7 +212,7 @@ private:
 // ---------- ventana principal ----------
 class MainFrame : public wxFrame {
 public:
-    MainFrame() : wxFrame(nullptr, wxID_ANY, L"Ol Drive - Administraci\u00f3n") {
+    MainFrame() : wxFrame(nullptr, wxID_ANY, L"Ol Producciones Drive - Administraci\u00f3n") {
         auto* s = new wxBoxSizer(wxVERTICAL);
         s->Add(new wxStaticText(this, wxID_ANY, L"Tus nubes:"), 0, wxALL, 10);
         list_ = new wxListBox(this, wxID_ANY);
@@ -232,9 +240,51 @@ public:
         SetSize(720, 480);
 
         reload();
+
+        // Actualizacion automatica: se revisa sola al abrir, sin preguntar nada.
+        updTimer_ = new wxTimer(this, 1002);
+        Bind(wxEVT_TIMER, &MainFrame::onUpdateTick, this);
+        updTimer_->Start(1500);
+        std::thread([this] { comprobarActualizacion(); }).detach();
     }
 
+    ~MainFrame() override { if (updTimer_) updTimer_->Stop(); }
+
 private:
+    void comprobarActualizacion() {
+        oldrive::UpdateInfo info;
+        if (!oldrive::BuscarActualizacion(info)) return;
+        {
+            std::lock_guard<std::mutex> g(updMu_);
+            updMsg_ = L"Hay una version nueva, la " + toW(info.name) + L". Descargando...";
+        }
+        updAviso_ = true;
+        std::wstring ruta = oldrive::DescargarVerificado(info);
+        if (ruta.empty()) return;
+        {
+            std::lock_guard<std::mutex> g(updMu_);
+            updMsg_ = L"Instalando la version " + toW(info.name) + L". La app se cierra y se abre sola.";
+        }
+        updPath_ = ruta;
+        updListo_ = true;
+    }
+
+    void onUpdateTick(wxTimerEvent&) {
+        if (updAviso_ && !updShown_) {
+            std::lock_guard<std::mutex> g(updMu_);
+            if (!updMsg_.empty()) status_->SetLabel(updMsg_);
+            updShown_ = true;
+        }
+        if (updListo_) {
+            updTimer_->Stop();
+            if (!oldrive::LanzarInstalador(updPath_)) {
+                status_->SetLabel(L"No se pudo iniciar la actualizacion. Puedes instalarla a mano.");
+                updListo_ = false;
+                return;
+            }
+            Close(true);
+        }
+    }
     void reload() {
         drives_.clear();
         std::string err;
@@ -279,7 +329,7 @@ private:
         if (i < 0) { status_->SetLabel(L"Elige una nube de la lista primero."); return; }
         wxString q = L"Quitar " + wxString::FromUTF8(drives_[i].name) +
                      L"? La cuenta se olvida, pero los archivos de la nube no se borran.";
-        if (wxMessageBox(q, L"Ol Drive", wxYES_NO | wxICON_QUESTION) == wxYES) {
+        if (wxMessageBox(q, L"Ol Producciones Drive", wxYES_NO | wxICON_QUESTION) == wxYES) {
             drives_.erase(drives_.begin() + i);
             reloadFromMemory();
         }
@@ -347,6 +397,10 @@ private:
     std::vector<DriveConfig> drives_;
     wxListBox* list_;
     wxStaticText* status_;
+    wxTimer* updTimer_ = nullptr;
+    std::wstring updPath_, updMsg_;
+    std::mutex updMu_;
+    std::atomic<bool> updAviso_{false}, updListo_{false}, updShown_{false};
 };
 
 class App : public wxApp {
