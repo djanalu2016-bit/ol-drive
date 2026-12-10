@@ -1,5 +1,8 @@
 // Ol Drive - envoltorio minimo de libcurl para HTTPS/REST (codigo propio).
 #include "http.h"
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include <curl/curl.h>
 #include <algorithm>
 #include <cctype>
@@ -62,6 +65,25 @@ HttpResponse Http::request(const std::string& method, const std::string& url,
     curl_easy_setopt(c, CURLOPT_MAXREDIRS, 5L);
     curl_easy_setopt(c, CURLOPT_TIMEOUT, timeout_);
     curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 30L);
+#ifdef _WIN32
+    // Sin esto, curl no encuentra los certificados en Windows y todo HTTPS falla.
+    {
+        wchar_t exe[MAX_PATH];
+        DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+        if (n > 0) {
+            std::wstring dir(exe, n);
+            size_t barra = dir.find_last_of(L"\\/");
+            if (barra != std::wstring::npos) {
+                std::wstring ca = dir.substr(0, barra + 1) + L"cacert.pem";
+                if (GetFileAttributesW(ca.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                    static std::string caUtf8;
+                    caUtf8.assign(ca.begin(), ca.end());
+                    curl_easy_setopt(c, CURLOPT_CAINFO, caUtf8.c_str());
+                }
+            }
+        }
+    }
+#endif
     curl_easy_setopt(c, CURLOPT_SSL_VERIFYPEER, verifyPeer_ ? 1L : 0L);
     curl_easy_setopt(c, CURLOPT_SSL_VERIFYHOST, verifyPeer_ ? 2L : 0L);
     curl_easy_setopt(c, CURLOPT_USERAGENT, "OlDrive/1.0");
