@@ -2,7 +2,7 @@
 ; Sin pagina de licencia. Sin voz propia. Accesible con lector de pantalla.
 
 #define AppName "Ol Producciones Drive"
-#define AppVersion "0.4.2"
+#define AppVersion "0.4.3"
 #define AppPublisher "Ol Producciones"
 
 [Setup]
