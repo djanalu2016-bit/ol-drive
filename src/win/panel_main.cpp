@@ -212,19 +212,24 @@ private:
 // ---------- ventana principal ----------
 class MainFrame : public wxFrame {
 public:
-    MainFrame() : wxFrame(nullptr, wxID_ANY, L"Ol Producciones Drive - Administraci\u00f3n") {
+    MainFrame() : wxFrame(nullptr, wxID_ANY, L"Ol Producciones Drive " OLDRIVE_VERSION_STR L" - Administraci\u00f3n") {
+        auto* panel = new wxPanel(this);
         auto* s = new wxBoxSizer(wxVERTICAL);
-        s->Add(new wxStaticText(this, wxID_ANY, L"Tus nubes:"), 0, wxALL, 10);
-        list_ = new wxListBox(this, wxID_ANY);
-        s->Add(list_, 1, wxEXPAND | wxLEFT | wxRIGHT, 10);
+        auto* caja = new wxStaticBoxSizer(wxVERTICAL, panel, L"Tus nubes");
+        list_ = new wxListBox(caja->GetStaticBox(), wxID_ANY);
+        list_->SetName(L"Tus nubes");
+        caja->Add(list_, 1, wxEXPAND | wxALL, 6);
+        s->Add(caja, 1, wxEXPAND | wxALL, 10);
+        list_->Bind(wxEVT_KEY_DOWN, &MainFrame::onListKey, this);
 
         auto* btns = new wxBoxSizer(wxHORIZONTAL);
         auto add = [&](const wxString& label, void (MainFrame::*fn)(wxCommandEvent&)) {
-            auto* b = new wxButton(this, wxID_ANY, label);
+            auto* b = new wxButton(panel, wxID_ANY, label);
             b->Bind(wxEVT_BUTTON, fn, this);
             btns->Add(b, 0, wxALL, 6);
+            return b;
         };
-        add(L"&A\u00f1adir", &MainFrame::onAdd);
+        addBtn_ = add(L"&A\u00f1adir", &MainFrame::onAdd);
         add(L"&Editar", &MainFrame::onEdit);
         add(L"&Eliminar unidad", &MainFrame::onRemove);
         add(L"&Probar conexi\u00f3n", &MainFrame::onTest);
@@ -234,10 +239,13 @@ public:
         add(L"&Salir", &MainFrame::onQuit);
         s->Add(btns, 0, wxALIGN_CENTER);
 
-        status_ = new wxStaticText(this, wxID_ANY, L"");
+        status_ = new wxStaticText(panel, wxID_ANY, L"");
         s->Add(status_, 0, wxALL, 10);
-        SetSizerAndFit(s);
-        SetSize(720, 480);
+        panel->SetSizer(s);
+        auto* top = new wxBoxSizer(wxVERTICAL);
+        top->Add(panel, 1, wxEXPAND);
+        SetSizerAndFit(top);
+        SetSize(760, 520);
 
         reload();
 
@@ -253,7 +261,15 @@ public:
 private:
     void comprobarActualizacion() {
         oldrive::UpdateInfo info;
-        if (!oldrive::BuscarActualizacion(info)) return;
+        std::string detalle;
+        auto r = oldrive::BuscarActualizacion(info, &detalle);
+        if (r == oldrive::Resultado::Error) {
+            std::lock_guard<std::mutex> g(updMu_);
+            updMsg_ = L"No se pudo revisar si hay una versi\u00f3n nueva.";
+            updAviso_ = true;
+            return;
+        }
+        if (r != oldrive::Resultado::HayNueva) return;
         {
             std::lock_guard<std::mutex> g(updMu_);
             updMsg_ = L"Hay una version nueva, la " + toW(info.name) + L". Descargando...";
@@ -299,7 +315,21 @@ private:
                 (d.accountLabel.empty() ? "" : " - " + d.accountLabel);
             list_->Append(wxString::FromUTF8(row));
         }
-        if (!drives_.empty()) list_->SetSelection(0);
+        if (!drives_.empty()) {
+            list_->SetSelection(0);
+            list_->SetFocus();
+        } else {
+            status_->SetLabel(L"Ol Producciones Drive " OLDRIVE_VERSION_STR L". Todav\u00eda no hay nubes guardadas. Pulsa el bot\u00f3n A\u00f1adir.");
+            if (addBtn_) addBtn_->SetFocus();
+        }
+    }
+    void onListKey(wxKeyEvent& e) {
+        if (e.GetKeyCode() == WXK_RETURN || e.GetKeyCode() == WXK_NUMPAD_ENTER) {
+            wxCommandEvent evt(wxEVT_BUTTON);
+            onFiles(evt);
+            return;
+        }
+        e.Skip();
     }
     int sel() {
         int i = list_->GetSelection();
@@ -397,6 +427,7 @@ private:
     std::vector<DriveConfig> drives_;
     wxListBox* list_;
     wxStaticText* status_;
+    wxButton* addBtn_ = nullptr;
     wxTimer* updTimer_ = nullptr;
     std::wstring updPath_, updMsg_;
     std::mutex updMu_;
@@ -407,7 +438,10 @@ class App : public wxApp {
 public:
     bool OnInit() override {
         auto* f = new MainFrame();
+        SetTopWindow(f);
         f->Show(true);
+        f->Raise();
+        f->SetFocus();
         return true;
     }
 };
