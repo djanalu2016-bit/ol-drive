@@ -8,6 +8,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 find_package(CURL REQUIRED)
+find_package(OpenSSL REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 # Dokan 2: cabeceras del "Dokan Library 2 SDK" (https://github.com/dokan-dev/dokany/releases)
 set(DOKAN_INCLUDE "" CACHE PATH "Carpeta de cabeceras Dokan 2 (dokan2)")
@@ -35,8 +36,9 @@ find_package(wxWidgets COMPONENTS core base)
 if(wxWidgets_FOUND)
     include(${wxWidgets_USE_FILE})
     add_executable(OlDrivePanel WIN32
+        ${CORE_SOURCES}
         ${CMAKE_CURRENT_SOURCE_DIR}/panel_main.cpp ${CMAKE_CURRENT_SOURCE_DIR}/ipc_client.cpp ${CMAKE_CURRENT_SOURCE_DIR}/oauth_loopback.cpp)
-    target_link_libraries(OlDrivePanel PRIVATE ${wxWidgets_LIBRARIES} nlohmann_json::nlohmann_json)
+    target_link_libraries(OlDrivePanel PRIVATE ${wxWidgets_LIBRARIES} CURL::libcurl OpenSSL::SSL OpenSSL::Crypto nlohmann_json::nlohmann_json)
 endif()
 
 # Compartir (menu contextual del Explorador)
