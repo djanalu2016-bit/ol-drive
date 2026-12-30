@@ -39,7 +39,6 @@ Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; Gr
 Source: "LICENSE"; DestDir: "{app}"; DestName: "licencia.txt"; Flags: ignoreversion
 Source: "build\src\win\Release\OlDrivePanel.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\src\win\Release\OlDriveShare.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "cacert.pem"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Ol Producciones Drive"; Filename: "{app}\OlDrivePanel.exe"
