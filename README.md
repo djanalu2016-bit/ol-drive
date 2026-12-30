@@ -43,3 +43,9 @@ cmake -S . -B build-core && cmake --build build-core
 ./build-core/oldrive_selftest ftp 127.0.0.1 2121 usuario clave
 ./build-core/oldrive_selftest webdav http://127.0.0.1:8090 0 usuario clave
 ```
+
+## Licencia
+
+Este proyecto es propiedad de OL Producciones. OL Producciones y Ol Producciones son la misma empresa; a los efectos de esta licencia, las dos grafías se refieren al mismo titular. Todos los derechos reservados.
+
+No se permite publicar, copiar, distribuir, modificar ni usar con fines comerciales sin permiso previo y por escrito de OL Producciones. El texto completo, en español y en inglés, está en [LICENSE](LICENSE).
